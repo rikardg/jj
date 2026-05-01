@@ -53,6 +53,7 @@ pub use jj_local_working_copy::fsmonitor;
 pub mod git;
 #[cfg(feature = "git")]
 pub use jj_git_backend::git_backend;
+pub use jj_local_working_copy::git_lfs;
 #[cfg(feature = "git")]
 mod git_subprocess;
 pub use jj_working_copy::gitattributes;

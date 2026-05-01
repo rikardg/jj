@@ -37,6 +37,7 @@ use jj_core::repo_path::RepoPathBuf;
 use jj_core::store::Store;
 use thiserror::Error;
 
+use crate::gitattributes::GitAttributesError;
 use crate::gitignore::GitIgnoreError;
 use crate::gitignore::GitIgnoreFile;
 
@@ -178,6 +179,9 @@ pub enum SnapshotError {
     /// Checking path with ignore patterns failed.
     #[error(transparent)]
     GitIgnoreError(#[from] GitIgnoreError),
+    /// Checking path with gitattributes patterns failed.
+    #[error(transparent)]
+    GitAttributesError(#[from] GitAttributesError),
     /// Failed to load the working copy state.
     #[error(transparent)]
     WorkingCopyStateError(#[from] WorkingCopyStateError),
@@ -261,6 +265,9 @@ pub struct CheckoutStats {
     /// working copy but were skipped because there was an untracked (probably
     /// ignored) file in its place.
     pub skipped_files: u32,
+    /// The number of LFS files written as raw pointers because the object
+    /// was not found in the local LFS cache.
+    pub lfs_missing_objects: u32,
 }
 
 /// The working-copy checkout failed.

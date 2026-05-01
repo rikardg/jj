@@ -18,5 +18,6 @@
 
 mod eol;
 pub mod fsmonitor;
+pub mod git_lfs;
 pub mod local_working_copy;
 pub mod protos;

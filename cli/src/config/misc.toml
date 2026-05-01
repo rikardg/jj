@@ -27,6 +27,8 @@ disabled-branches = []
 [git]
 colocate = true
 object-hash = "sha1"
+ignore-filters = ["lfs"]
+lfs = false
 private-commits = "none()"
 confirm-before-push = "never"
 track-default-bookmark-on-clone = true
