@@ -56,7 +56,10 @@ pub mod git;
 #[cfg(feature = "git")]
 pub use jj_git_backend::git_backend;
 #[cfg(feature = "git")]
+pub mod git_lfs;
+#[cfg(feature = "git")]
 mod git_subprocess;
+pub mod gitattributes;
 pub mod gitignore;
 pub mod gpg_signing;
 pub use jj_core::graph;
