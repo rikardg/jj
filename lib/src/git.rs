@@ -86,6 +86,7 @@ use jj_git_backend::git_backend::GitRepoAtWorkdirError;
 use jj_local_util::file_util::IoResultExt as _;
 use jj_local_util::file_util::PathError;
 use jj_local_util::file_util::is_empty_dir;
+use jj_local_working_copy::git_lfs::LfsSettings;
 use tempfile::TempDir;
 use thiserror::Error;
 
@@ -129,17 +130,21 @@ pub struct GitSettings {
     pub record_synthetic_predecessors: bool,
     /// Whether to store the change ID in a header of Git commit objects.
     pub write_change_id_header: bool,
+    /// Whether Git LFS support is enabled.
+    pub lfs: bool,
 }
 
 impl GitSettings {
     /// Loads the Git settings from the user settings.
     pub fn from_settings(settings: &UserSettings) -> Result<Self, ConfigGetError> {
+        let lfs = LfsSettings::from_settings(settings)?.enabled;
         Ok(Self {
             abandon_unreachable_commits: settings.get_bool("git.abandon-unreachable-commits")?,
             executable_path: settings.get("git.executable-path")?,
             record_synthetic_predecessors: settings
                 .get_bool("git.record-synthetic-predecessors")?,
             write_change_id_header: settings.get("git.write-change-id-header")?,
+            lfs,
         })
     }
 
@@ -3462,6 +3467,7 @@ pub struct GitFetch<'a> {
     git_ctx: GitSubprocessContext,
     import_options: &'a GitImportOptions,
     fetched: Vec<FetchedRefs>,
+    lfs_enabled: bool,
 }
 
 impl<'a> GitFetch<'a> {
@@ -3480,7 +3486,14 @@ impl<'a> GitFetch<'a> {
             git_ctx,
             import_options,
             fetched: vec![],
+            lfs_enabled: false,
         })
+    }
+
+    /// Enable Git LFS fetch after each `git fetch`.
+    pub fn with_lfs(mut self, enabled: bool) -> Self {
+        self.lfs_enabled = enabled;
+        self
     }
 
     /// Perform a `git fetch` on the local git repo, updating the
@@ -3555,6 +3568,18 @@ impl<'a> GitFetch<'a> {
             bookmark_matcher: expr.bookmark.to_matcher(),
             tag_matcher: expr.tag.to_matcher(),
         });
+
+        if self.lfs_enabled {
+            let fetched_refs: Vec<String> = updates
+                .updated
+                .iter()
+                .map(|(name, _)| name.as_str().to_owned())
+                .collect();
+            if let Err(err) = self.git_ctx.spawn_lfs_fetch(remote_name, &fetched_refs) {
+                tracing::warn!(?err, "LFS fetch failed (is git-lfs installed?)");
+            }
+        }
+
         Ok(())
     }
 
@@ -3668,6 +3693,7 @@ pub fn push_refs(
     targets: &GitPushRefTargets,
     callback: &mut dyn GitSubprocessCallback,
     options: &GitPushOptions,
+    lfs_enabled: bool,
 ) -> Result<GitPushStats, GitPushError> {
     validate_remote_name(remote)?;
 
@@ -3708,6 +3734,7 @@ pub fn push_refs(
         &ref_updates,
         callback,
         options,
+        lfs_enabled,
     )?;
     tracing::debug!(?push_stats);
 
@@ -3768,6 +3795,7 @@ pub fn push_updates(
     updates: &[GitRefUpdate],
     callback: &mut dyn GitSubprocessCallback,
     options: &GitPushOptions,
+    lfs_enabled: bool,
 ) -> Result<GitPushStats, GitPushError> {
     let mut qualified_remote_refs_expected_locations = HashMap::new();
     let mut refspecs = vec![];
@@ -3805,6 +3833,35 @@ pub fn push_updates(
         .iter()
         .map(|full_refspec| RefToPush::new(full_refspec, &qualified_remote_refs_expected_locations))
         .collect();
+
+    if lfs_enabled {
+        let new_target_oids: Vec<&gix::oid> = updates
+            .iter()
+            .filter_map(|u| u.targets.after.as_deref())
+            .collect();
+        let needs_lfs_push = new_target_oids.iter().any(|oid| {
+            let tree = (|| {
+                let obj = git_repo.find_object(*oid).ok()?;
+                let commit = obj.try_into_commit().ok()?;
+                commit.tree().ok()
+            })();
+            let Some(tree) = tree else { return false };
+            tree.iter().flatten().any(|entry| {
+                entry.filename() == ".gitattributes"
+                    && git_repo
+                        .find_object(entry.oid())
+                        .map(|blob| blob.data.windows(10).any(|w| w == b"filter=lfs"))
+                        .unwrap_or(false)
+            })
+        });
+        if needs_lfs_push {
+            let new_targets: Vec<String> =
+                new_target_oids.iter().map(|oid| oid.to_string()).collect();
+            if let Err(err) = git_ctx.spawn_lfs_push(remote_name, &new_targets) {
+                tracing::warn!(?err, "LFS push failed (is git-lfs installed?)");
+            }
+        }
+    }
 
     let mut push_stats = git_ctx.spawn_push(remote_name, &refs_to_push, callback, options)?;
     push_stats.pushed.sort();

@@ -354,6 +354,57 @@ impl GitSubprocessContext {
 
         parse_git_worktree_output(output)
     }
+
+    /// Fetch LFS objects from a remote for the given refs.
+    ///
+    /// Runs `git lfs fetch <remote> <ref>...` for the specific refs that
+    /// were just fetched, mirroring the approach used by `spawn_lfs_push`.
+    /// Stderr is captured (not displayed) so that failures are silent —
+    /// callers should treat errors as warnings.
+    pub(crate) fn spawn_lfs_fetch(
+        &self,
+        remote_name: &RemoteName,
+        fetched_refs: &[String],
+    ) -> Result<(), GitSubprocessError> {
+        if fetched_refs.is_empty() {
+            return Ok(());
+        }
+        let mut command = self.create_command();
+        command.stdout(Stdio::null());
+        command.args(["lfs", "fetch", "--", remote_name.as_str()]);
+        command.args(fetched_refs);
+
+        let output = wait_with_output(self.spawn_cmd(command)?)?;
+        if !output.status.success() {
+            return Err(external_git_error(&output.stderr));
+        }
+        Ok(())
+    }
+
+    /// Push LFS objects to a remote.
+    ///
+    /// Runs `git lfs push <remote> <ref>...` for the specific refs being
+    /// pushed. Must be called before `git push` so that the remote has LFS
+    /// objects before refs are updated.
+    pub(crate) fn spawn_lfs_push(
+        &self,
+        remote_name: &RemoteName,
+        new_targets: &[String],
+    ) -> Result<(), GitSubprocessError> {
+        if new_targets.is_empty() {
+            return Ok(());
+        }
+        let mut command = self.create_command();
+        command.stdout(Stdio::null());
+        command.args(["lfs", "push", "--", remote_name.as_str()]);
+        command.args(new_targets);
+
+        let output = wait_with_output(self.spawn_cmd(command)?)?;
+        if !output.status.success() {
+            return Err(external_git_error(&output.stderr));
+        }
+        Ok(())
+    }
 }
 
 /// Generate a GitSubprocessError::ExternalGitError if the stderr output was not
@@ -513,7 +564,6 @@ pub struct GitRefUpdates {
     ///
     /// `old_oid`/`new_oid` may be null or point to non-commit objects such as
     /// tags.
-    #[cfg_attr(not(test), expect(dead_code))] // unused as of now
     pub updated: Vec<(GitRefNameBuf, Diff<gix::ObjectId>)>,
     /// Git ref `(name, (old_oid, new_oid)`s that are rejected or failed to
     /// update.
