@@ -79,7 +79,7 @@ nix = { workspace = true, features = [ "fs" ] }
 
 [features]
 default = ["git"]
-git = ["dep:gix", "jj-simple-stores/git", "dep:jj-git-backend"]
+git = ["dep:gix", "jj-simple-stores/git", "dep:jj-git-backend", "jj-local-working-copy/git"]
 watchman = ["jj-local-working-copy/watchman"]
 testing = ["git", "jj-default-index/testing", "jj-git-backend/testing"]
 
