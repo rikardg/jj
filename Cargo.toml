@@ -72,7 +72,10 @@ gix = { version = "0.90.0", default-features = false, features = [
     "sha1",
     "sha256",
 ] }
+gix-attributes = "0.37.1"
 gix-ignore = { version = "0.24.0" }
+# Makes `gix_attributes::Name` use `Arc` (thread-safe) even without `gix`.
+gix-parallel = { version = "0.50.0", features = ["parallel"] }
 globset = "0.4.18"
 hashbrown = { version = "0.17.1", default-features = false, features = ["inline-more"] }
 hegeltest = "0.54.1"
