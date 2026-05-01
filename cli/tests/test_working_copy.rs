@@ -247,6 +247,44 @@ fn test_lfs_roundtrip() {
 }
 
 #[test]
+fn test_lfs_track_untrack_repo_config() {
+    let test_env = TestEnvironment::default();
+    test_env.run_jj_in(".", ["git", "init", "repo"]).success();
+    let work_dir = test_env.work_dir("repo");
+    let repo_git_lfs = || work_dir.run_jj(["config", "list", "--repo", "git.lfs"]);
+
+    // `track` enables LFS in the repo config that jj reads.
+    work_dir.run_jj(["git", "lfs", "track", "*.bin"]).success();
+    insta::assert_snapshot!(repo_git_lfs(), @"
+    git.lfs = true
+    [EOF]
+    ");
+
+    // Untracking the last pattern removes the setting again.
+    work_dir
+        .run_jj(["git", "lfs", "untrack", "*.bin"])
+        .success();
+    insta::assert_snapshot!(repo_git_lfs(), @"
+    ------- stderr -------
+    Warning: No matching config key for: git.lfs
+    [EOF]
+    ");
+
+    // An explicit `git.lfs = false` is respected by both commands.
+    work_dir
+        .run_jj(["config", "set", "--repo", "git.lfs", "false"])
+        .success();
+    work_dir.run_jj(["git", "lfs", "track", "*.bin"]).success();
+    work_dir
+        .run_jj(["git", "lfs", "untrack", "*.bin"])
+        .success();
+    insta::assert_snapshot!(repo_git_lfs(), @"
+    git.lfs = false
+    [EOF]
+    ");
+}
+
+#[test]
 fn test_lfs_snapshot_preserves_existing_pointer() {
     let test_env = TestEnvironment::default();
     test_env.add_config("git.lfs = true");
