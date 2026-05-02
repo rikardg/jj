@@ -247,6 +247,36 @@ fn test_lfs_roundtrip() {
 }
 
 #[test]
+fn test_lfs_diff_summary_tag() {
+    let test_env = TestEnvironment::default();
+    test_env.add_config("git.lfs = true");
+    test_env.run_jj_in(".", ["git", "init", "repo"]).success();
+    let work_dir = test_env.work_dir("repo");
+
+    work_dir.write_file(".gitattributes", "*.bin filter=lfs\n");
+    work_dir.write_file("asset.bin", "LFS content\n");
+    work_dir.write_file("plain.txt", "plain content\n");
+
+    // Only the file stored as an LFS pointer gets the tag
+    let output = work_dir.run_jj(["diff", "--summary"]);
+    insta::assert_snapshot!(output, @"
+    A .gitattributes
+    A asset.bin (lfs)
+    A plain.txt
+    [EOF]
+    ");
+
+    // A deleted LFS file is tagged based on its content before the change
+    work_dir.run_jj(["new"]).success();
+    work_dir.remove_file("asset.bin");
+    let output = work_dir.run_jj(["diff", "--summary"]);
+    insta::assert_snapshot!(output, @"
+    D asset.bin (lfs)
+    [EOF]
+    ");
+}
+
+#[test]
 fn test_lfs_track_untrack_repo_config() {
     let test_env = TestEnvironment::default();
     test_env.run_jj_in(".", ["git", "init", "repo"]).success();
