@@ -49,7 +49,7 @@ impl LfsSettings {
         let enabled: bool = settings
             .get("git.lfs")
             .optional()?
-            .unwrap_or(true);
+            .unwrap_or(false);
         let mut ignore_filters: Vec<String> = settings
             .get("git.ignore-filters")
             .optional()?
