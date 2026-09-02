@@ -60,7 +60,7 @@ sha2 = { workspace = true }
 smallvec = { workspace = true }
 tempfile = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, optional = true }
+tokio = { workspace = true }
 toml_edit = { workspace = true }
 tracing = { workspace = true }
 watchman_client = { workspace = true, optional = true }
@@ -83,7 +83,7 @@ nix = { workspace = true, features = [ "fs" ] }
 [features]
 default = ["git"]
 git = ["dep:gix", "dep:jj-git-backend"]
-watchman = ["dep:watchman_client", "dep:tokio"]
+watchman = ["dep:watchman_client"]
 testing = ["git", "jj-default-index/testing", "jj-git-backend/testing"]
 
 [lints]
