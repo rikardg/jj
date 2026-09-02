@@ -36,6 +36,7 @@ use jj_lib::backend::BackendError;
 use jj_lib::backend::CommitId;
 use jj_lib::commit::Commit;
 use jj_lib::commit::CommitIteratorExt as _;
+use jj_lib::config::ConfigGetError;
 use jj_lib::conflicts::ConflictMarkerStyle;
 use jj_lib::fsmonitor::FsmonitorSettings;
 use jj_lib::gitignore::GitIgnoreFile;
@@ -54,6 +55,7 @@ use jj_lib::merged_tree::MergedTree;
 use jj_lib::object_id::ObjectId as _;
 use jj_lib::repo::Repo as _;
 use jj_lib::repo_path::RepoPathBuf;
+use jj_lib::settings::UserSettings;
 use jj_lib::working_copy::CheckoutError;
 use jj_lib::working_copy::SnapshotError;
 use jj_lib::working_copy::SnapshotOptions;
@@ -114,6 +116,23 @@ impl From<RunError> for CommandError {
     fn from(value: RunError) -> Self {
         Self::new(CommandErrorKind::User, Box::new(value))
     }
+}
+
+fn default_tree_state_settings(
+    settings: &UserSettings,
+    conflict_marker_style: ConflictMarkerStyle,
+) -> Result<TreeStateSettings, ConfigGetError> {
+    Ok(TreeStateSettings {
+        conflict_marker_style,
+        eol_conversion_mode: EolConversionMode::None,
+        exec_change_setting: ExecChangeSetting::Auto,
+        fsmonitor_settings: FsmonitorSettings::None,
+        // `ignore_filters`/`lfs_enabled` describe the repo's data model rather
+        // than workspace ergonomics, so they must match the repo. Hardcoding
+        // them would make run slots see LFS pointers instead of real content,
+        // and store raw bytes as plain blobs for paths the job writes.
+        ..TreeStateSettings::try_from_user_settings(settings)?
+    })
 }
 
 /// A workspace that's ready for a single job to run against.
@@ -178,7 +197,9 @@ struct WorkspacePool {
     /// when running the command. If None, whole tree is materialized.
     sparsity: Option<Vec<RepoPathBuf>>,
     /// Settings used when checking out and snapshotting each slot's working
-    /// copy, such as the conflict marker style.
+    /// copy, such as the conflict marker style. LFS-related settings are
+    /// derived from the repo's own settings so LFS behaves in a slot exactly
+    /// as it does in the user's working copy.
     tree_state_settings: TreeStateSettings,
 }
 
@@ -189,7 +210,7 @@ impl WorkspacePool {
         auto_tracking_matcher: Box<dyn Matcher>,
         clean: bool,
         sparsity: Option<Vec<RepoPathBuf>>,
-        conflict_marker_style: ConflictMarkerStyle,
+        tree_state_settings: TreeStateSettings,
     ) -> Result<Self, RunError> {
         // The parent() call is needed to not write under `.jj/repo/`.
         let base_path = repo_path.parent().unwrap().join("run").join("default");
@@ -200,12 +221,7 @@ impl WorkspacePool {
             auto_tracking_matcher,
             clean,
             sparsity,
-            tree_state_settings: TreeStateSettings {
-                conflict_marker_style,
-                eol_conversion_mode: EolConversionMode::None,
-                exec_change_setting: ExecChangeSetting::Auto,
-                fsmonitor_settings: FsmonitorSettings::None,
-            },
+            tree_state_settings,
         })
     }
 
@@ -845,6 +861,8 @@ pub async fn cmd_run(
     let store = workspace_command.repo().store().clone();
     let auto_tracking_matcher = workspace_command.env().auto_tracking_matcher(ui)?;
     let conflict_marker_style = workspace_command.env().conflict_marker_style();
+    let tree_state_settings =
+        default_tree_state_settings(workspace_command.settings(), conflict_marker_style)?;
 
     let sparsity = match args.sparse_patterns {
         SparseInheritance::Full => None,
@@ -871,7 +889,7 @@ pub async fn cmd_run(
         auto_tracking_matcher,
         args.clean,
         sparsity,
-        conflict_marker_style,
+        tree_state_settings,
     )?);
 
     let spec = Arc::new(CommandSpec {
