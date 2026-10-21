@@ -2275,3 +2275,41 @@ fn test_run_sparse() {
     [EOF]
     ");
 }
+
+#[test]
+fn test_run_lfs_checkout_many_directories() {
+    // Regression test: with LFS enabled, checking out a run slot evaluates
+    // .gitattributes once per directory. `jj run` checks out from inside a
+    // Tokio task, so any Tokio primitive used there draws on the task's coop
+    // budget (128 units). Exhausting it parks the checkout forever, because the
+    // deferred wakeup only fires once the task yields back to Tokio. 200
+    // directories is well past the budget.
+    let test_env = TestEnvironment::default();
+    test_env.run_jj_in(".", ["git", "init", "repo"]).success();
+    let work_dir = test_env.work_dir("repo");
+    work_dir.write_file(
+        ".gitattributes",
+        "*.png filter=lfs diff=lfs merge=lfs -text\n",
+    );
+    for i in 0..200 {
+        work_dir.write_file(format!("dir{i}/file.txt"), "x\n");
+    }
+    work_dir.run_jj(&["commit", "-m", "many dirs"]).success();
+
+    let output = work_dir
+        .run_jj(&[
+            "run",
+            "--config",
+            "git.lfs=true",
+            "--ignore-changes",
+            "-r",
+            "@-",
+            "--",
+            "true",
+        ])
+        .success();
+    insta::assert_snapshot!(output.stderr, @"
+    Nothing changed.
+    [EOF]
+    ");
+}
