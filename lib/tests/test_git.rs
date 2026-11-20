@@ -6111,6 +6111,7 @@ fn test_push_bookmarks_unexported_refs() -> TestResult {
         &targets,
         &mut NullCallback,
         &GitPushOptions::default(),
+        false,
     )?;
 
     assert_eq!(
@@ -6157,6 +6158,7 @@ fn test_push_bookmarks_renamed_with_path_conflict(old_name: &str, new_name: &str
             &targets,
             &mut NullCallback,
             &GitPushOptions::default(),
+            false,
         )?;
         assert!(stats.all_ok(), "{stats:?}");
     }

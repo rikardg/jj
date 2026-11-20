@@ -240,13 +240,18 @@ impl GitAttributesNode {
                     let mut search = Search::default();
                     let mut collection = MetadataCollection::default();
                     // initialize search
-                    search.add_patterns_buffer(
-                        b"[attr]binary -diff -merge -text",
-                        "[builtin]".into(),
-                        None,
-                        &mut collection,
-                        true, /* allow macros */
-                    );
+                    search
+                        .add_patterns_buffer(
+                            b"[attr]binary -diff -merge -text",
+                            "[builtin]".into(),
+                            None,
+                            &mut collection,
+                            true, /* allow macros */
+                        )
+                        .map_err(|err| GitAttributesError {
+                            message: "Could not parse builtin gitattributes".to_string(),
+                            source: err.into(),
+                        })?;
                     Arc::new(SearchAndCollection { search, collection })
                 }
             };
@@ -287,20 +292,26 @@ impl GitAttributesNode {
             let mut search = parent_metadata.search.clone();
             let mut collection = parent_metadata.collection.clone();
 
-            search.add_patterns_buffer(
-                &bytes,
-                git_attributes_path
-                    .to_fs_path(&PathBuf::new())
-                    .map_err(|err| GitAttributesError {
-                        message: "Could not convert gitattributes path into PathBuf".to_string(),
-                        source: err.into(),
-                    })?,
-                Some(&PathBuf::new()),
-                &mut collection,
-                // Macros can only be defined in top-level gitattributes:
-                // https://git-scm.com/docs/gitattributes#_defining_macro_attributes
-                self.parent.is_none(), /* allow macros */
-            );
+            search
+                .add_patterns_buffer(
+                    &bytes,
+                    git_attributes_path
+                        .to_fs_path(&PathBuf::new())
+                        .map_err(|err| GitAttributesError {
+                            message: "Could not convert gitattributes path into PathBuf"
+                                .to_string(),
+                            source: err.into(),
+                        })?,
+                    Some(&PathBuf::new()),
+                    &mut collection,
+                    // Macros can only be defined in top-level gitattributes:
+                    // https://git-scm.com/docs/gitattributes#_defining_macro_attributes
+                    self.parent.is_none(), /* allow macros */
+                )
+                .map_err(|err| GitAttributesError {
+                    message: "Could not parse .gitattributes file".to_string(),
+                    source: err.into(),
+                })?;
 
             Ok(Arc::new(SearchAndCollection { search, collection }))
         }

@@ -155,7 +155,7 @@ fn test_snapshot_ignores_git_lfs_filter_files() {
     index e66ceca96b..8f23831524 100644
     --- a/asset.bin
     +++ b/asset.bin
-    @@ -1,1 +1,1 @@
+    @@ -1,1 +1,1 @@ modified content
     -stored content
     +modified content
     [EOF]
