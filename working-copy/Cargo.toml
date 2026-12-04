@@ -23,6 +23,7 @@ async-trait = { workspace = true }
 futures = { workspace = true }
 gix-attributes = { workspace = true }
 gix-ignore = { workspace = true }
+gix-parallel = { workspace = true }
 jj-config = { workspace = true }
 jj-core = { workspace = true }
 thiserror = { workspace = true }

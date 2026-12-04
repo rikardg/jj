@@ -47,10 +47,7 @@ pub struct LfsSettings {
 impl LfsSettings {
     /// Loads the LFS settings from the user settings.
     pub fn from_settings(settings: &UserSettings) -> Result<Self, ConfigGetError> {
-        let enabled: bool = settings
-            .get("git.lfs")
-            .optional()?
-            .unwrap_or(false);
+        let enabled: bool = settings.get("git.lfs").optional()?.unwrap_or(false);
         let mut ignore_filters: Vec<String> = settings
             .get("git.ignore-filters")
             .optional()?

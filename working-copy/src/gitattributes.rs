@@ -31,7 +31,6 @@ use gix_attributes::State;
 use gix_attributes::glob::pattern::Case;
 use gix_attributes::search::MetadataCollection;
 use gix_attributes::search::Outcome;
-
 use jj_core::backend::MergedTreeValueExt as _;
 use jj_core::backend::TreeValue;
 use jj_core::merge::SameChange;
@@ -87,7 +86,7 @@ impl FileLoader for TreeFileLoader {
                     message: "Could not retrieve the value from path".to_string(),
                     source: err.into(),
                 })?;
-        let maybe_file_merge = merged_tree_value.to_file_merge();
+        let maybe_file_merge = merged_tree_value.to_file_id_merge();
         // try to resolve the file
         let id = match maybe_file_merge
             .as_ref()

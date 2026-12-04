@@ -3076,6 +3076,7 @@ dependencies = [
  "futures 0.3.34",
  "gix-attributes",
  "gix-ignore",
+ "gix-parallel",
  "indoc",
  "jj-config",
  "jj-core",

@@ -6801,6 +6801,7 @@ fn test_push_updates_empty() -> TestResult {
         &[],
         &mut NullCallback,
         &GitPushOptions::default(),
+        false,
     )?;
     assert!(stats.pushed.is_empty());
     assert!(stats.rejected.is_empty());

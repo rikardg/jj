@@ -93,6 +93,8 @@ use jj_core::repo_path::RepoPath;
 use jj_core::repo_path::RepoPathBuf;
 use jj_core::repo_path::RepoPathComponent;
 use jj_core::store::Store;
+#[cfg(feature = "git")]
+use jj_git_backend::git_backend::GitBackend;
 use jj_local_util::file_util::FileIdentity;
 use jj_local_util::file_util::check_symlink_support;
 use jj_local_util::file_util::copy_async_to_sync;
@@ -100,8 +102,6 @@ use jj_local_util::file_util::new_temp_file_with_default_permissions;
 use jj_local_util::file_util::persist_temp_file;
 use jj_local_util::file_util::symlink_file;
 use jj_local_util::lock::FileLock;
-#[cfg(feature = "git")]
-use jj_git_backend::git_backend::GitBackend;
 use jj_working_copy::gitattributes::DiskFileLoader;
 use jj_working_copy::gitattributes::GitAttributes;
 use jj_working_copy::gitattributes::SearchPriority;
@@ -1070,6 +1070,7 @@ pub struct TreeState {
     fsmonitor_settings: FsmonitorSettings,
     target_eol_strategy: TargetEolStrategy,
     ignore_filters: HashSet<String>,
+    #[cfg_attr(not(feature = "git"), expect(dead_code))]
     lfs_enabled: bool,
 }
 
@@ -2731,9 +2732,11 @@ impl TreeState {
                     deleted_files.insert(path);
                     return Ok(());
                 }
-                MaterializedTreeValue::File(mut file) => {
+                MaterializedTreeValue::File(file) => {
                     let exec_bit =
                         ExecBit::new_from_repo(file.executable, self.exec_policy, get_prev_exec);
+                    #[cfg(feature = "git")]
+                    let mut file = file;
                     #[cfg(feature = "git")]
                     let lfs_reader = if let Some(ref attrs) = lfs_git_attributes {
                         if attrs
