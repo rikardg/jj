@@ -1016,34 +1016,20 @@ pub struct TreeStateSettings {
 impl TreeStateSettings {
     /// Create [`TreeStateSettings`] from [`UserSettings`].
     pub fn try_from_user_settings(user_settings: &UserSettings) -> Result<Self, ConfigGetError> {
+        #[cfg(feature = "git")]
+        let (ignore_filters, lfs_enabled) = {
+            let lfs = git_lfs::LfsSettings::from_settings(user_settings)?;
+            (lfs.ignore_filters.into_iter().collect(), lfs.enabled)
+        };
+        #[cfg(not(feature = "git"))]
+        let (ignore_filters, lfs_enabled) = (HashSet::new(), false);
         Ok(Self {
             conflict_marker_style: user_settings.get("ui.conflict-marker-style")?,
             eol_conversion_mode: EolConversionMode::try_from_settings(user_settings)?,
             exec_change_setting: user_settings.get("working-copy.exec-bit-change")?,
             fsmonitor_settings: FsmonitorSettings::from_settings(user_settings)?,
-            ignore_filters: {
-                #[cfg(feature = "git")]
-                {
-                    git_lfs::LfsSettings::from_settings(user_settings)?
-                        .ignore_filters
-                        .into_iter()
-                        .collect()
-                }
-                #[cfg(not(feature = "git"))]
-                {
-                    HashSet::new()
-                }
-            },
-            lfs_enabled: {
-                #[cfg(feature = "git")]
-                {
-                    git_lfs::LfsSettings::from_settings(user_settings)?.enabled
-                }
-                #[cfg(not(feature = "git"))]
-                {
-                    false
-                }
-            },
+            ignore_filters,
+            lfs_enabled,
         })
     }
 }
